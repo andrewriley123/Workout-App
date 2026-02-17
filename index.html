@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Weekly Workout Tracker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 0; background: #f5f5f5; color: #222; }
+    header { padding: 12px 16px; background: #111827; color: white; }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header p { margin: 4px 0 0; font-size: 0.8rem; opacity: 0.9; }
+    .progress-bar-wrap { margin-top: 8px; background: #374151; border-radius: 999px; overflow: hidden; height: 8px; }
+    .progress-bar { height: 8px; width: 0%; background: #10b981; transition: width 0.2s ease; }
+    .day-tabs { display: flex; overflow-x: auto; background: #e5e7eb; padding: 4px; gap: 4px; }
+    .day-tab { border: none; padding: 6px 10px; border-radius: 999px; background: #d1d5db; font-size: 0.8rem; cursor: pointer; white-space: nowrap; }
+    .day-tab.active { background: #111827; color: white; font-weight: 600; }
+    .content { padding: 12px 16px 24px; }
+    .section { background: white; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .section-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .checkbox-row { display: flex; align-items: center; margin: 4px 0; font-size: 0.9rem; flex-wrap: wrap; gap: 4px; }
+    .checkbox-row input[type="checkbox"] { width: 18px; height: 18px; margin-right: 6px; }
+    .exercise-label { flex: 1 1 auto; min-width: 120px; }
+    .weight-input { flex: 0 0 80px; max-width: 100px; font-size: 0.8rem; padding: 3px 4px; border-radius: 4px; border: 1px solid #d1d5db; }
+    .day-progress { font-size: 0.8rem; margin-top: 4px; color: #4b5563; }
+  
+    .exercise-input { flex: 1 1 auto; min-width: 140px; font-size: 0.9rem; padding: 3px 4px; border-radius: 4px; border: 1px solid #d1d5db; }
+    .note-input { flex: 0 1 140px; max-width: 180px; font-size: 0.8rem; padding: 3px 4px; border-radius: 4px; border: 1px solid #d1d5db; }
+</style>
+</head>
+<body>
+
+<header>
+<div id="settingsMenu" style="
+  position: relative;
+  z-index: 9999;
+">
+  <button id="settingsToggle" style="
+    padding: 10px 14px;
+    background: #111827;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+  ">
+    Settings ▾
+  </button>
+
+  <div id="settingsDropdown" style="
+    display: none;
+    margin-top: 8px;
+    background: #1f2937;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 10px 25px rgba(0,0,0,.25);
+  ">
+    <button class="settingsItem" id="clearTodayChecksBtn">Clear Today’s Checkmarks</button>
+    <button class="settingsItem" id="clearAllChecksBtn">Clear All Checkmarks (7 Days)</button>
+    <button class="settingsItem danger" id="clearDataBtn">Clear All Saved Data</button>
+  </div>
+
+  <h1>Weekly Workout</h1>
+  <p id="weekly-progress-text">Weekly progress: 0%</p>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="weekly-progress-bar"></div></div>
+</header>
+
+<div class="day-tabs" id="day-tabs"></div>
+<div class="content">
+  <div id="day-progress" class="day-progress"></div>
+  <div id="day-content"></div>
+</div>
+
+<script>
+// Weekly Workout Tracker (editable exercises + notes)
+
+// 1) Changed "Medicine" section title to "Daily"
+// 2) Added "Weight" and "Cardio" items under Daily
+// 3) Made every exercise name editable
+// 4) Added an editable notes box next to every exercise
+// 5) Added "C. Extra" with 4 blank editable exercises each day
+
+const daysData = [
+  { name: "Monday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Power Circuit (Template – 10 reps, 3 sets)", exercises: ["Clean and Press","Weighted Knee Raise","Weighted Stepups","Pullup","Incline Pushup","Triceps Dips"] },
+    { title: "B. Lower Back / Core Routine", exercises: ["Deadlifts – 4×6","Back Extensions – 3×12","Plank – 3×45 sec","Glute Bridges – 4×10"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Tuesday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Chest & Back (Template – 10 reps, 4 sets)", exercises: ["Incline Bench Press","Pullup","Incline Pushup","Incline Pec Flys"] },
+    { title: "B. Lower Back / Core Routine", exercises: ["Cable Woodchoppers – 3×12/side","Seated Hamstring Curls – 3×12","Roman Chair Stretch – 2×45 sec","Hip Flexor Stretch – 2×45 sec"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Wednesday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Legs (Template – 10 reps, 4 sets)", exercises: ["Squat","Straight-Leg Deadlift","Hamstring Curl","Weighted Lunge"] },
+    { title: "B. Lower Back / Core Routine", exercises: ["Barbell Hip Thrusts – 4×8","Leg Press (feet high) – 4×10","Abductor Machine – 3×15","Back Extension Hold – 3×30 sec"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Thursday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Shoulders & Arms (Template – 10 reps, 4 sets)", exercises: ["Incline Biceps Curls","Triceps Dips","Lateral Raises","Shoulder Press"] },
+    { title: "B. Lower Back / Core Routine", exercises: ["Light Row Machine – 10 min","Cat–Cow – 2×15","Lumbar Rotation Stretch – 2×12/side","Piriformis Stretch – 2×45 sec"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Friday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Power Circuit (Template – 10 reps, 3 sets)", exercises: ["Clean and Press","Weighted Knee Raise","Weighted Stepups","Pullup","Incline Pushup","Triceps Dips"] },
+    { title: "B. Lower Back / Core Routine", exercises: ["Cable Anti-Rotation Press (Pallof) – 4×10/side","Dead Bug – 3×12","Side Plank – 3×30 sec/side","Reverse Hyper – 3×12 (if available)"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Saturday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Lower Back / Strength Day", exercises: ["Trap Bar Deadlift – 5×5","Glute-Ham Raise – 3×8","Lat Pulldown – 3×12","Farmer Carry – 3×1 min"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] },
+
+  { name: "Sunday", sections: [
+    { title: "Daily", exercises: ["Weight", "Cardio", "100 Pushups"] },
+    { title: "A. Around The World Ab Routine", exercises: ["Standard Crunch","Knee-up Crunches","Hip Lifts","Oblique Crunches (Side 1)","Side Plank Dips (Side 1)","Pushups","Oblique Crunches (Side 2)","Side Plank Dips (Side 2)","Heel Touches","Bicycle Crunches","Half-Up Twists"] },
+    { title: "C. Extra", exercises: ["", "", "", ""] }
+  ] }
+];
+
+const STORAGE_KEY = "weeklyWorkoutState_v3_editable";
+let state = {};
+try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { state = {}; }
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+// Use a stable ID based on day + section + exercise index (so edits don't break saved state)
+function makeId(day, section, idx){ return `${day}::${section}::${idx}`; }
+
+const dayTabsEl = document.getElementById("day-tabs");
+const dayContentEl = document.getElementById("day-content");
+const dayProgressEl = document.getElementById("day-progress");
+const weeklyProgressBarEl = document.getElementById("weekly-progress-bar");
+const weeklyProgressTextEl = document.getElementById("weekly-progress-text");
+
+let currentDayIndex = 0;
+
+function renderTabs(){
+  dayTabsEl.innerHTML = "";
+  daysData.forEach((d,i)=>{
+    const b = document.createElement("button");
+    b.textContent = d.name;
+    b.className = "day-tab" + (i===currentDayIndex ? " active" : "");
+    b.onclick = ()=>{ currentDayIndex=i; renderTabs(); renderDay(); };
+    dayTabsEl.appendChild(b);
+  });
+}
+
+function renderDay(){
+  const day = daysData[currentDayIndex];
+  dayContentEl.innerHTML = "";
+  let total = 0, done = 0;
+
+  day.sections.forEach(section=>{
+    const div = document.createElement("div");
+    div.className = "section";
+
+    const title = document.createElement("div");
+    title.className = "section-title";
+    title.textContent = section.title;
+    div.appendChild(title);
+
+    section.exercises.forEach((defaultName, idx)=>{
+      const id = makeId(day.name, section.title, idx);
+
+      // Initialize state for this row
+      if(!state[id]) state[id] = { checked:false, name: defaultName || "", note:"" };
+      if(state[id].name === undefined) state[id].name = defaultName || "";
+      if(state[id].note === undefined) state[id].note = "";
+
+      const row = document.createElement("div");
+      row.className = "checkbox-row";
+
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!state[id].checked;
+      box.onchange = ()=>{
+        state[id].checked = box.checked;
+        saveState();
+        renderDay();
+        updateWeekly();
+      };
+
+      const nameInput = document.createElement("input");
+      nameInput.type = "text";
+      nameInput.className = "exercise-input";
+      nameInput.placeholder = defaultName ? "" : "Exercise";
+      nameInput.value = state[id].name || "";
+      nameInput.onchange = ()=>{
+        state[id].name = nameInput.value;
+        saveState();
+        updateWeekly();
+      };
+
+      const noteInput = document.createElement("input");
+      noteInput.type = "text";
+      noteInput.className = "note-input";
+      noteInput.placeholder = "Notes";
+      noteInput.value = state[id].note || "";
+      noteInput.onchange = ()=>{
+        state[id].note = noteInput.value;
+        saveState();
+      };
+
+      row.appendChild(box);
+      row.appendChild(nameInput);
+      row.appendChild(noteInput);
+
+      div.appendChild(row);
+
+      total++;
+      if(state[id].checked) done++;
+    });
+
+    dayContentEl.appendChild(div);
+  });
+
+  const pct = total ? Math.round((done/total)*100) : 0;
+  dayProgressEl.textContent = `${day.name} progress: ${done} of ${total} items (${pct}%)`;
+}
+
+function updateWeekly(){
+  let total = 0, done = 0;
+  daysData.forEach(day=>{
+    day.sections.forEach(sec=>{
+      sec.exercises.forEach((_, idx)=>{
+        const id = makeId(day.name, sec.title, idx);
+        total++;
+        if(state[id]?.checked) done++;
+      });
+    });
+  });
+  const pct = total ? Math.round((done/total)*100) : 0;
+  weeklyProgressBarEl.style.width = pct + "%";
+  weeklyProgressTextEl.textContent = `Weekly progress: ${pct}%`;
+}
+
+renderTabs();
+renderDay();
+updateWeekly();
+</script>
+
+
+
+
+
+<script>
+/* Auto-save checkboxes + notes/exercise edits using localStorage */
+document.addEventListener("DOMContentLoaded", () => {
+  const PREFIX = "workoutApp:v1:";
+
+  const persistables = Array.from(
+    document.querySelectorAll(
+      'input[type="checkbox"], input[type="text"], textarea, [contenteditable="true"]'
+    )
+  );
+
+  // Assign stable-ish keys (prefers explicit id, otherwise DOM-order index)
+  persistables.forEach((el, idx) => {
+    if (!el.dataset.storageKey) {
+      el.dataset.storageKey = el.id ? `id:${el.id}` : `auto:${idx}`;
+    }
+
+    const key = PREFIX + el.dataset.storageKey;
+    const saved = localStorage.getItem(key);
+
+    if (saved !== null) {
+      if (el.matches('input[type="checkbox"]')) {
+        try { el.checked = JSON.parse(saved); } catch { /* ignore */ }
+      } else if (el.matches("input, textarea")) {
+        el.value = saved;
+      } else if (el.isContentEditable) {
+        el.textContent = saved;
+      }
+    }
+
+    const save = () => {
+      if (el.matches('input[type="checkbox"]')) {
+        localStorage.setItem(key, JSON.stringify(!!el.checked));
+      } else if (el.matches("input, textarea")) {
+        localStorage.setItem(key, el.value ?? "");
+      } else if (el.isContentEditable) {
+        localStorage.setItem(key, el.textContent ?? "");
+      }
+    };
+
+    if (el.matches('input[type="checkbox"]')) {
+      el.addEventListener("change", save);
+    } else if (el.matches("input, textarea")) {
+      el.addEventListener("input", save);
+      el.addEventListener("change", save);
+    } else if (el.isContentEditable) {
+      el.addEventListener("input", save);
+      el.addEventListener("blur", save);
+    }
+  });
+});
+</script>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const btn = document.getElementById("clearDataBtn");
+  if (!btn) return;
+
+  btn.addEventListener("click", () => {
+    const text = prompt(
+      "Type CLEAR to permanently erase ALL saved checkboxes and notes."
+    );
+
+    if (text !== "CLEAR") {
+      alert("Data was NOT cleared.");
+      return;
+    }
+
+    Object.keys(localStorage)
+      .filter(k => k.startsWith("workoutApp:v1:"))
+      .forEach(k => localStorage.removeItem(k));
+
+    location.reload();
+  });
+});
+</script>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  // These buttons operate on the app's existing saved `state` (stored under STORAGE_KEY).
+  // They clear ONLY checkmarks unless you use "Clear All Saved Data".
+
+  const clearTodayBtn = document.getElementById("clearTodayChecksBtn");
+  const clearAllBtn = document.getElementById("clearAllChecksBtn");
+  const clearDataBtn = document.getElementById("clearDataBtn");
+
+  function clearChecksForDayIndex(dayIdx){
+    const day = daysData[dayIdx];
+    day.sections.forEach(sec => {
+      sec.exercises.forEach((_, idx) => {
+        const id = makeId(day.name, sec.title, idx);
+        if (!state[id]) state[id] = { checked:false, name:"", note:"" };
+        state[id].checked = false;
+      });
+    });
+    saveState();
+  }
+
+  if (clearTodayBtn){
+    clearTodayBtn.addEventListener("click", () => {
+      if (!confirm("Clear all checkmarks for TODAY only?")) return;
+      clearChecksForDayIndex(currentDayIndex);
+      renderDay();
+      updateWeekly();
+    });
+  }
+
+  if (clearAllBtn){
+    clearAllBtn.addEventListener("click", () => {
+      if (!confirm("Clear all checkmarks for ALL 7 days?")) return;
+      for (let i = 0; i < daysData.length; i++) clearChecksForDayIndex(i);
+      renderDay();
+      updateWeekly();
+    });
+  }
+
+  if (clearDataBtn){
+    clearDataBtn.addEventListener("click", () => {
+      const text = prompt("Type CLEAR to permanently erase ALL saved checkboxes and notes.");
+      if (text !== "CLEAR") {
+        alert("Data was NOT cleared.");
+        return;
+      }
+      localStorage.removeItem(STORAGE_KEY);
+      // Also clear any older per-field saves, if present
+      Object.keys(localStorage)
+        .filter(k => k.startsWith("workoutApp:v1:"))
+        .forEach(k => localStorage.removeItem(k));
+      location.reload();
+    });
+  }
+});
+</script>
+
+
+</div>
+
+<style>
+  .settingsItem{
+    display:block;
+    width:100%;
+    padding:10px 14px;
+    background:#1f2937;
+    color:white;
+    border:none;
+    text-align:left;
+    font-size:14px;
+    cursor:pointer;
+  }
+  .settingsItem:hover{ background:#374151; }
+  .settingsItem.danger{ background:#7f1d1d; }
+  .settingsItem.danger:hover{ background:#991b1b; }
+</style>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const toggle = document.getElementById("settingsToggle");
+  const dropdown = document.getElementById("settingsDropdown");
+
+  toggle.addEventListener("click", () => {
+    dropdown.style.display = dropdown.style.display === "block" ? "none" : "block";
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!document.getElementById("settingsMenu").contains(e.target)) {
+      dropdown.style.display = "none";
+    }
+  });
+});
+</script>
+
+</body>
+</html>
